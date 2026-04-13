@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scientific Calculator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ─── CSS Variables / Themes ─────────────────────────── */
+    :root {
+      --bg:        #0d0f14;
+      --surface:   #151821;
+      --panel:     #1c2030;
+      --border:    #2a3045;
+      --accent:    #00d4ff;
+      --accent2:   #7b61ff;
+      --op:        #ff6b35;
+      --danger:    #ff4466;
+      --text:      #e8eaf0;
+      --muted:     #6b7494;
+      --btn-bg:    #1e2535;
+      --btn-hover: #27304a;
+      --display-bg:#111420;
+      --history-bg:#13161f;
+      --shadow:    0 4px 24px rgba(0,0,0,0.5);
+      --glow:      0 0 20px rgba(0,212,255,0.15);
+    }
+    [data-theme="light"] {
+      --bg:        #f0f2f8;
+      --surface:   #ffffff;
+      --panel:     #eef0f8;
+      --border:    #d0d5e8;
+      --accent:    #0099cc;
+      --accent2:   #5e4adb;
+      --op:        #e55a20;
+      --danger:    #cc2244;
+      --text:      #1a1e2e;
+      --muted:     #7a82a8;
+      --btn-bg:    #e8eaf5;
+      --btn-hover: #d8daf0;
+      --display-bg:#f8f9ff;
+      --history-bg:#f2f4fc;
+      --shadow:    0 4px 24px rgba(0,0,0,0.12);
+      --glow:      0 0 20px rgba(0,153,204,0.10);
+    }
+
+    /* ─── Reset & Base ───────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Exo 2', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      transition: background 0.3s, color 0.3s;
+    }
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background: radial-gradient(ellipse at 20% 20%, rgba(0,212,255,0.04) 0%, transparent 60%),
+                  radial-gradient(ellipse at 80% 80%, rgba(123,97,255,0.04) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    /* ─── App Container ──────────────────────────────────── */
+    .app {
+      width: 100%;
+      max-width: 900px;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 16px;
+      position: relative;
+      z-index: 1;
+    }
+    @media (max-width: 720px) {
+      .app { grid-template-columns: 1fr; }
+    }
+
+    /* ─── Header ─────────────────────────────────────────── */
+    .header {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .logo {
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent);
+      text-shadow: 0 0 20px rgba(0,212,255,0.4);
+    }
+    .logo span { color: var(--text); }
+    .header-actions { display: flex; gap: 10px; }
+    .icon-btn {
+      background: var(--btn-bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      width: 36px; height: 36px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.2s;
+    }
+    .icon-btn:hover { background: var(--btn-hover); color: var(--accent); border-color: var(--accent); }
+
+    /* ─── Calculator Panel ───────────────────────────────── */
+    .calc-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: var(--shadow), var(--glow);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* ─── Display ────────────────────────────────────────── */
+    .display {
+      background: var(--display-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      min-height: 100px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      gap: 4px;
+      overflow: hidden;
+    }
+    .display-expr {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--muted);
+      min-height: 1.2em;
+      word-break: break-all;
+      text-align: right;
+    }
+    .display-main {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 2rem;
+      color: var(--text);
+      text-align: right;
+      word-break: break-all;
+      transition: color 0.2s;
+    }
+    .display-main.error { color: var(--danger); font-size: 1rem; }
+    .display-main.result { color: var(--accent); }
+
+    /* ─── Angle Mode Toggle ──────────────────────────────── */
+    .angle-toggle {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .angle-btn {
+      font-family: 'Exo 2', sans-serif;
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .angle-btn.active {
+      background: var(--accent2);
+      border-color: var(--accent2);
+      color: #fff;
+    }
+
+    /* ─── Button Grid ────────────────────────────────────── */
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+    .btn {
+      font-family: 'Exo 2', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--btn-bg);
+      color: var(--text);
+      border-radius: 10px;
+      height: 46px;
+      cursor: pointer;
+      transition: all 0.15s;
+      position: relative;
+      overflow: hidden;
+      letter-spacing: 0.03em;
+    }
+    .btn::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: rgba(255,255,255,0.06);
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    .btn:hover { background: var(--btn-hover); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+    .btn:hover::after { opacity: 1; }
+    .btn:active { transform: translateY(0); box-shadow: none; }
+    .btn.pressed { background: var(--accent); color: #000; }
+
+    /* Button variants */
+    .btn-sci  { color: var(--accent2); font-size: 0.75rem; }
+    .btn-op   { color: var(--op); font-size: 1rem; font-weight: 700; }
+    .btn-eq   { background: var(--accent); color: #000; font-weight: 700; font-size: 1.1rem; border-color: var(--accent); }
+    .btn-eq:hover { background: #00bde8; }
+    .btn-clear{ color: var(--danger); font-weight: 700; }
+    .btn-num  { font-size: 1rem; }
+    .btn-zero { grid-column: span 2; }
+    .btn-special { color: var(--accent); font-size: 0.8rem; }
+
+    /* ─── History Panel ──────────────────────────────────── */
+    .history-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 620px;
+    }
+    .history-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .history-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .history-actions { display: flex; gap: 6px; }
+    .text-btn {
+      font-family: 'Exo 2', sans-serif;
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .text-btn:hover { color: var(--accent); border-color: var(--accent); }
+    .text-btn.danger:hover { color: var(--danger); border-color: var(--danger); }
+
+    .history-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .history-list::-webkit-scrollbar { width: 4px; }
+    .history-list::-webkit-scrollbar-track { background: transparent; }
+    .history-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .history-item {
+      background: var(--history-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .history-item:hover { border-color: var(--accent); background: var(--btn-hover); }
+    .history-item:hover::before {
+      content: '↑ reuse';
+      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      font-size: 0.6rem;
+      color: var(--accent);
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+    .history-expr {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .history-result {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .history-time {
+      font-size: 0.6rem;
+      color: var(--muted);
+      margin-top: 4px;
+      opacity: 0.7;
+    }
+    .history-empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+      padding: 40px 0;
+      opacity: 0.6;
+    }
+
+    /* ─── Keyboard hint ──────────────────────────────────── */
+    .kbd-hint {
+      font-size: 0.65rem;
+      color: var(--muted);
+      text-align: center;
+      opacity: 0.6;
+      letter-spacing: 0.05em;
+    }
+
+    /* ─── Toast ──────────────────────────────────────────── */
+    .toast {
+      position: fixed;
+      bottom: 30px; left: 50%; transform: translateX(-50%) translateY(80px);
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 10px 22px;
+      border-radius: 30px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      transition: transform 0.3s ease;
+      z-index: 100;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">Calc<span>Pro</span> <span style="color:var(--muted);font-size:0.75em;font-weight:300">SCIENTIFIC</span></div>
+    <div class="header-actions">
+      <button class="icon-btn" id="themeBtn" title="Toggle theme">☀️</button>
+    </div>
+  </div>
+
+  <!-- Calculator -->
+  <div class="calc-panel">
+    <!-- Display -->
+    <div class="display">
+      <div class="display-expr" id="exprDisplay"></div>
+      <div class="display-main" id="mainDisplay">0</div>
+    </div>
+
+    <!-- Angle mode -->
+    <div class="angle-toggle">
+      <span style="font-size:0.7rem;color:var(--muted);letter-spacing:0.08em;">ANGLE:</span>
+      <button class="angle-btn active" id="degBtn" onclick="setAngle('deg')">DEG</button>
+      <button class="angle-btn" id="radBtn" onclick="setAngle('rad')">RAD</button>
+    </div>
+
+    <!-- Button Grid -->
+    <div class="btn-grid">
+      <!-- Row 1: Scientific -->
+      <button class="btn btn-sci" onclick="appendFn('sin(')">sin</button>
+      <button class="btn btn-sci" onclick="appendFn('cos(')">cos</button>
+      <button class="btn btn-sci" onclick="appendFn('tan(')">tan</button>
+      <button class="btn btn-sci" onclick="appendFn('log(')">log</button>
+      <button class="btn btn-sci" onclick="appendFn('ln(')">ln</button>
+      <!-- Row 2: Scientific -->
+      <button class="btn btn-sci" onclick="appendFn('sqrt(')">√</button>
+      <button class="btn btn-sci" onclick="append('^')">xʸ</button>
+      <button class="btn btn-sci" onclick="appendFn('fact(')">n!</button>
+      <button class="btn btn-special" onclick="append('π')">π</button>
+      <button class="btn btn-special" onclick="append('e')">e</button>
+      <!-- Row 3: Parens + Clear -->
+      <button class="btn btn-special" onclick="append('(')"> ( </button>
+      <button class="btn btn-special" onclick="append(')')"> ) </button>
+      <button class="btn btn-special" onclick="append('%')">%</button>
+      <button class="btn btn-clear" onclick="backspace()">⌫</button>
+      <button class="btn btn-clear" onclick="clearAll()">AC</button>
+      <!-- Row 4 -->
+      <button class="btn btn-num" onclick="append('7')">7</button>
+      <button class="btn btn-num" onclick="append('8')">8</button>
+      <button class="btn btn-num" onclick="append('9')">9</button>
+      <button class="btn btn-op"  onclick="append('÷')">÷</button>
+      <button class="btn btn-sci" onclick="appendFn('abs(')">|x|</button>
+      <!-- Row 5 -->
+      <button class="btn btn-num" onclick="append('4')">4</button>
+      <button class="btn btn-num" onclick="append('5')">5</button>
+      <button class="btn btn-num" onclick="append('6')">6</button>
+      <button class="btn btn-op"  onclick="append('×')">×</button>
+      <button class="btn btn-sci" onclick="append('^2')">x²</button>
+      <!-- Row 6 -->
+      <button class="btn btn-num" onclick="append('1')">1</button>
+      <button class="btn btn-num" onclick="append('2')">2</button>
+      <button class="btn btn-num" onclick="append('3')">3</button>
+      <button class="btn btn-op"  onclick="append('−')">−</button>
+      <button class="btn btn-sci" onclick="appendFn('cbrt(')">∛</button>
+      <!-- Row 7 -->
+      <button class="btn btn-num btn-zero" onclick="append('0')">0</button>
+      <button class="btn btn-num" onclick="append('.')">.</button>
+      <button class="btn btn-op"  onclick="append('+')">+</button>
+      <button class="btn btn-eq"  onclick="calculate()">=</button>
+    </div>
+
+    <div class="kbd-hint">Keyboard supported · Enter = Calculate · Esc = Clear</div>
+  </div>
+
+  <!-- History Panel -->
+  <div class="history-panel">
+    <div class="history-header">
+      <div class="history-title">History</div>
+      <div class="history-actions">
+        <button class="text-btn" onclick="exportHistory()">Export</button>
+        <button class="text-btn danger" onclick="clearHistory()">Clear</button>
+      </div>
+    </div>
+    <div class="history-list" id="historyList">
+      <div class="history-empty">No calculations yet</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ─────────────────────────────────────────────────────────
+   STATE
+───────────────────────────────────────────────────────── */
+let expression = '';   // Current raw expression string (display symbols)
+let angleMode  = 'deg'; // 'deg' | 'rad'
+let darkMode   = true;
+let history    = [];   // Array of { id, expr, result, timestamp }
+let nextId     = 1;
+
+/* ─────────────────────────────────────────────────────────
+   DB: IndexedDB wrapper (replaces SQLite in web context)
+   Schema: store "history" { id, expr, result, timestamp }
+───────────────────────────────────────────────────────── */
+let db;
+const DB_NAME    = 'calcpro_db';
+const STORE_NAME = 'history';
+
+/** Open (or create) the IndexedDB database */
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains(STORE_NAME)) {
+        const store = d.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+        store.createIndex('timestamp', 'timestamp', { unique: false });
+      }
+    };
+    req.onsuccess = e => { db = e.target.result; resolve(db); };
+    req.onerror   = e => reject(e.target.error);
+  });
+}
+
+/** Save a record to IndexedDB */
+function dbSave(record) {
+  return new Promise((resolve, reject) => {
+    const tx  = db.transaction(STORE_NAME, 'readwrite');
+    const req = tx.objectStore(STORE_NAME).add(record);
+    req.onsuccess = e => { record.id = e.target.result; resolve(record); };
+    req.onerror   = e => reject(e.target.error);
+  });
+}
+
+/** Load all records from IndexedDB (newest first) */
+function dbLoadAll() {
+  return new Promise((resolve, reject) => {
+    const tx      = db.transaction(STORE_NAME, 'readonly');
+    const req     = tx.objectStore(STORE_NAME).getAll();
+    req.onsuccess = e => resolve(e.target.result.reverse());
+    req.onerror   = e => reject(e.target.error);
+  });
+}
+
+/** Delete all records */
+function dbClearAll() {
+  return new Promise((resolve, reject) => {
+    const tx  = db.transaction(STORE_NAME, 'readwrite');
+    const req = tx.objectStore(STORE_NAME).clear();
+    req.onsuccess = () => resolve();
+    req.onerror   = e => reject(e.target.error);
+  });
+}
+
+/* ─────────────────────────────────────────────────────────
+   DISPLAY HELPERS
+───────────────────────────────────────────────────────── */
+const mainDisp = document.getElementById('mainDisplay');
+const exprDisp = document.getElementById('exprDisplay');
+
+function setDisplay(main, expr = '') {
+  mainDisp.textContent = main;
+  mainDisp.className   = 'display-main';
+  exprDisp.textContent = expr;
+}
+
+function setResult(value, expr) {
+  mainDisp.textContent = value;
+  mainDisp.className   = 'display-main result';
+  exprDisp.textContent = expr;
+}
+
+function setError(msg) {
+  mainDisp.textContent = msg;
+  mainDisp.className   = 'display-main error';
+}
+
+/* ─────────────────────────────────────────────────────────
+   INPUT HANDLING
+───────────────────────────────────────────────────────── */
+
+/** Append a character/string to the expression */
+function append(ch) {
+  // If last operation produced a result, allow continuing with operator
+  // but start fresh on digit
+  if (mainDisp.className.includes('result') && /[\d(πe]/.test(ch)) {
+    expression = '';
+  }
+  mainDisp.className = 'display-main';
+
+  expression += ch;
+  setDisplay(expression);
+}
+
+/** Append a function prefix like sin( */
+function appendFn(fn) {
+  if (mainDisp.className.includes('result') && expression === '') {
+    // wrap result in function
+  }
+  mainDisp.className = 'display-main';
+  expression += fn;
+  setDisplay(expression);
+}
+
+/** Backspace */
+function backspace() {
+  expression = expression.slice(0, -1);
+  setDisplay(expression || '0');
+}
+
+/** Clear all */
+function clearAll() {
+  expression = '';
+  setDisplay('0');
+}
+
+/** Set angle mode (deg/rad) */
+function setAngle(mode) {
+  angleMode = mode;
+  document.getElementById('degBtn').classList.toggle('active', mode === 'deg');
+  document.getElementById('radBtn').classList.toggle('active', mode === 'rad');
+}
+
+/* ─────────────────────────────────────────────────────────
+   MATH ENGINE
+───────────────────────────────────────────────────────── */
+
+/**
+ * Evaluate the display expression string.
+ * Converts display symbols → valid JS math, then uses
+ * a safe recursive-descent parser (no eval).
+ */
+function evaluate(expr) {
+  if (!expr || expr.trim() === '') throw new Error('Empty expression');
+
+  // Expand constants
+  let s = expr
+    .replace(/π/g, '(3.141592653589793)')
+    .replace(/\be\b/g, '(2.718281828459045)')
+    .replace(/÷/g, '/')
+    .replace(/×/g, '*')
+    .replace(/−/g, '-');
+
+  // Expand named functions to JS-evaluable form
+  // We'll parse them ourselves, so just keep the names
+  return parseExpr(s.trim(), 0).value;
+}
+
+/* ── Recursive-Descent Parser ── */
+function parseExpr(s, pos) { return parseAddSub(s, pos); }
+
+function skipSpace(s, pos) {
+  while (pos < s.length && s[pos] === ' ') pos++;
+  return pos;
+}
+
+function parseAddSub(s, pos) {
+  let { value, pos: p } = parseMulDiv(s, pos);
+  while (true) {
+    p = skipSpace(s, p);
+    if (p < s.length && (s[p] === '+' || s[p] === '-')) {
+      const op = s[p++];
+      const right = parseMulDiv(s, p);
+      value = op === '+' ? value + right.value : value - right.value;
+      p = right.pos;
+    } else break;
+  }
+  return { value, pos: p };
+}
+
+function parseMulDiv(s, pos) {
+  let { value, pos: p } = parsePower(s, pos);
+  while (true) {
+    p = skipSpace(s, p);
+    if (p < s.length && (s[p] === '*' || s[p] === '/')) {
+      const op = s[p++];
+      const right = parsePower(s, p);
+      if (op === '/' && right.value === 0) throw new Error('Division by zero');
+      value = op === '*' ? value * right.value : value / right.value;
+      p = right.pos;
+    } else break;
+  }
+  return { value, pos: p };
+}
+
+function parsePower(s, pos) {
+  let { value, pos: p } = parseUnary(s, pos);
+  p = skipSpace(s, p);
+  if (p < s.length && s[p] === '^') {
+    p++;
+    const right = parsePower(s, p);  // right-associative
+    value = Math.pow(value, right.value);
+    p = right.pos;
+  }
+  return { value, pos: p };
+}
+
+function parseUnary(s, pos) {
+  pos = skipSpace(s, pos);
+  if (pos < s.length && s[pos] === '-') {
+    const r = parseUnary(s, pos + 1);
+    return { value: -r.value, pos: r.pos };
+  }
+  if (pos < s.length && s[pos] === '+') {
+    return parseUnary(s, pos + 1);
+  }
+  return parseAtom(s, pos);
+}
+
+function parseAtom(s, pos) {
+  pos = skipSpace(s, pos);
+  if (pos >= s.length) throw new Error('Unexpected end of expression');
+
+  // Number
+  if (/[\d.]/.test(s[pos])) {
+    let numStr = '';
+    while (pos < s.length && /[\d.]/.test(s[pos])) numStr += s[pos++];
+    return { value: parseFloat(numStr), pos };
+  }
+
+  // Parenthesized group
+  if (s[pos] === '(') {
+    const inner = parseExpr(s, pos + 1);
+    let p = skipSpace(s, inner.pos);
+    if (p >= s.length || s[p] !== ')') throw new Error('Missing closing parenthesis');
+    return { value: inner.value, pos: p + 1 };
+  }
+
+  // Named functions & constants
+  const rest = s.slice(pos);
+
+  // Percent: treat as /100 of preceding — handle as postfix in a simpler way
+  // (already handled by converting % in expression before parsing)
+
+  const fnMatch = rest.match(/^(sin|cos|tan|asin|acos|atan|log|ln|sqrt|cbrt|abs|fact)\(/);
+  if (fnMatch) {
+    const fn  = fnMatch[1];
+    const argStart = pos + fn.length + 1;  // after 'fn('
+    const argRes   = parseExpr(s, argStart);
+    let p = skipSpace(s, argRes.pos);
+    if (p >= s.length || s[p] !== ')') throw new Error(`Missing ) after ${fn}`);
+    p++;
+    const arg = argRes.value;
+    let result;
+    switch (fn) {
+      case 'sin':  result = Math.sin(toRad(arg));  break;
+      case 'cos':  result = Math.cos(toRad(arg));  break;
+      case 'tan':  result = Math.tan(toRad(arg));  break;
+      case 'asin': result = toDeg(Math.asin(arg)); break;
+      case 'acos': result = toDeg(Math.acos(arg)); break;
+      case 'atan': result = toDeg(Math.atan(arg)); break;
+      case 'log':  if (arg <= 0) throw new Error('log of non-positive'); result = Math.log10(arg); break;
+      case 'ln':   if (arg <= 0) throw new Error('ln of non-positive');  result = Math.log(arg);   break;
+      case 'sqrt': if (arg < 0)  throw new Error('√ of negative');      result = Math.sqrt(arg);  break;
+      case 'cbrt': result = Math.cbrt(arg);  break;
+      case 'abs':  result = Math.abs(arg);   break;
+      case 'fact': result = factorial(arg);  break;
+    }
+    return { value: result, pos: p };
+  }
+
+  throw new Error(`Unexpected token: ${s[pos]}`);
+}
+
+/* ── Helpers ── */
+function toRad(deg) { return angleMode === 'deg' ? deg * Math.PI / 180 : deg; }
+function toDeg(rad) { return angleMode === 'deg' ? rad * 180 / Math.PI : rad; }
+
+function factorial(n) {
+  if (n < 0 || !Number.isInteger(n)) throw new Error('Factorial requires non-negative integer');
+  if (n > 170) throw new Error('Factorial too large');
+  let r = 1;
+  for (let i = 2; i <= n; i++) r *= i;
+  return r;
+}
+
+/** Format a number nicely */
+function formatNumber(n) {
+  if (!isFinite(n)) return String(n);
+  if (Math.abs(n) > 1e15 || (Math.abs(n) < 1e-10 && n !== 0)) {
+    return n.toExponential(8).replace(/\.?0+e/, 'e');
+  }
+  // Up to 12 significant digits, trim trailing zeros
+  let s = parseFloat(n.toPrecision(12)).toString();
+  return s;
+}
+
+/* ─────────────────────────────────────────────────────────
+   CALCULATE
+───────────────────────────────────────────────────────── */
+async function calculate() {
+  if (!expression) return;
+
+  // Handle % (convert trailing % to /100 before main expression)
+  let evalExpr = expression.replace(/%/g, '/100');
+
+  let result;
+  try {
+    result = evaluate(evalExpr);
+    if (!isFinite(result)) throw new Error('Result is not finite');
+  } catch (err) {
+    setError(err.message || 'Error');
+    return;
+  }
+
+  const formatted = formatNumber(result);
+  setResult(formatted, expression + ' =');
+
+  // Save to DB & in-memory history
+  const record = {
+    expr:      expression,
+    result:    formatted,
+    timestamp: new Date().toISOString()
+  };
+  try {
+    const saved = await dbSave(record);
+    history.unshift(saved);
+    renderHistory();
+  } catch(e) {
+    console.warn('DB save failed', e);
+  }
+
+  // Prepare for next input
+  expression = formatted;
+}
+
+/* ─────────────────────────────────────────────────────────
+   HISTORY UI
+───────────────────────────────────────────────────────── */
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  if (history.length === 0) {
+    list.innerHTML = '<div class="history-empty">No calculations yet</div>';
+    return;
+  }
+  list.innerHTML = history.map(h => `
+    <div class="history-item" onclick="reuseHistory('${escHtml(h.expr)}')" title="Click to reuse">
+      <div class="history-expr">${escHtml(h.expr)}</div>
+      <div class="history-result">= ${escHtml(h.result)}</div>
+      <div class="history-time">${formatTime(h.timestamp)}</div>
+    </div>
+  `).join('');
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function formatTime(iso) {
+  try {
+    const d = new Date(iso);
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+           + ' · ' + d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  } catch { return iso; }
+}
+
+/** Reuse a past expression */
+function reuseHistory(expr) {
+  expression = expr;
+  mainDisp.className = 'display-main';
+  setDisplay(expression);
+}
+
+/** Clear all history */
+async function clearHistory() {
+  if (!confirm('Clear all calculation history?')) return;
+  await dbClearAll();
+  history = [];
+  renderHistory();
+  showToast('History cleared');
+}
+
+/** Export history to CSV */
+function exportHistory() {
+  if (history.length === 0) { showToast('No history to export'); return; }
+  const rows = [
+    ['ID', 'Expression', 'Result', 'Timestamp'],
+    ...history.map(h => [h.id, `"${h.expr}"`, h.result, h.timestamp])
+  ];
+  const csv = rows.map(r => r.join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = `calcpro_history_${Date.now()}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('History exported!');
+}
+
+/* ─────────────────────────────────────────────────────────
+   THEME
+───────────────────────────────────────────────────────── */
+function toggleTheme() {
+  darkMode = !darkMode;
+  document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light');
+  document.getElementById('themeBtn').textContent = darkMode ? '☀️' : '🌙';
+}
+
+/* ─────────────────────────────────────────────────────────
+   KEYBOARD SUPPORT
+───────────────────────────────────────────────────────── */
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+
+  const key = e.key;
+
+  if (/^[0-9]$/.test(key))       { e.preventDefault(); append(key); return; }
+  if (key === '.')                { e.preventDefault(); append('.'); return; }
+  if (key === '+')                { e.preventDefault(); append('+'); return; }
+  if (key === '-')                { e.preventDefault(); append('−'); return; }
+  if (key === '*')                { e.preventDefault(); append('×'); return; }
+  if (key === '/')                { e.preventDefault(); append('÷'); return; }
+  if (key === '^')                { e.preventDefault(); append('^'); return; }
+  if (key === '%')                { e.preventDefault(); append('%'); return; }
+  if (key === '(')                { e.preventDefault(); append('('); return; }
+  if (key === ')')                { e.preventDefault(); append(')'); return; }
+  if (key === 'Enter' || key === '=') { e.preventDefault(); calculate(); return; }
+  if (key === 'Backspace')        { e.preventDefault(); backspace(); return; }
+  if (key === 'Escape' || key === 'Delete') { e.preventDefault(); clearAll(); return; }
+
+  // Flash pressed button visual feedback
+  flashKeyFeedback(key);
+});
+
+function flashKeyFeedback(key) {
+  // Find matching button by text content
+  document.querySelectorAll('.btn').forEach(btn => {
+    if (btn.textContent.trim() === key) {
+      btn.classList.add('pressed');
+      setTimeout(() => btn.classList.remove('pressed'), 120);
+    }
+  });
+}
+
+/* ─────────────────────────────────────────────────────────
+   TOAST
+───────────────────────────────────────────────────────── */
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+/* ─────────────────────────────────────────────────────────
+   INIT
+───────────────────────────────────────────────────────── */
+async function init() {
+  await openDB();
+  history = await dbLoadAll();
+  renderHistory();
+  document.getElementById('themeBtn').addEventListener('click', toggleTheme);
+}
+
+init();
+</script>
+</body>
+</html>
